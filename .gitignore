@@ -1,0 +1,7 @@
+.venv
+Documentation/
+config.py
+test/__pycache__/
+backend/__pycache__/
+ingestion/__pycache__
+retrieval/__pycache__
