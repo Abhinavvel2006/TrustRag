@@ -4,7 +4,7 @@ from backend.retrieval.vector_store import VectorStore
 from backend.retrieval.bm25_store import BM25Store
 from backend.retrieval.hybrid_search import HybridSearch
 from backend.retrieval.reranker import Reranker
-
+from backend.generation.qwen_generator import QwenGenerator
 
 def main():
     pdf_path = input("Enter PDF path: ").strip().strip('"')
@@ -47,6 +47,30 @@ def main():
         print("Reranker Score:", round(result["reranker_score"], 4))
         print("Text:", result["text"][:400])
 
+        # Generate evidence-grounded answer using Qwen
+    print("\nGenerating answer with TrustRAG Qwen...")
+
+    generator = QwenGenerator()
+
+    result = generator.generate(
+        question=query,
+        retrieved_chunks=reranked_results
+    )
+
+    print("\n========== TRUST RAG ANSWER ==========")
+    print(result["answer"])
+
+    print("\n========== EVIDENCE REFERENCES ==========")
+
+    for citation in result["citations"]:
+        print(
+            f"[{citation['evidence_id']}] "
+            f"Source: {citation['source']} | "
+            f"Page: {citation['page']} | "
+            f"Chunk: {citation['chunk_id']}"
+        )
+
+    print("\nEvidence count:", result["evidence_count"])
 
 if __name__ == "__main__":
     main()

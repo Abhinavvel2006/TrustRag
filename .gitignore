@@ -1,7 +1,47 @@
-.venv
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# AI model weights
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.bin
+
+# Model cache
+models/base_qwen/.cache/
+
+# External llama.cpp repository
+tools/llama.cpp/
+
+# Training outputs
+runs/
+checkpoints/
+wandb/
+
+# Cache
+.cache/
+.ipynb_checkpoints/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Documentation directory
 Documentation/
+
+# Local database files
+*.db
+*.sqlite3
+
+# Temporary files
+*.log
+*.tmp
+
 config.py
-test/__pycache__/
-backend/__pycache__/
-ingestion/__pycache__
-retrieval/__pycache__
+git
+models
