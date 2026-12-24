@@ -42,6 +42,4 @@ Documentation/
 *.log
 *.tmp
 
-config.py
 git
-models
