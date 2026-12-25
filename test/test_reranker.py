@@ -50,7 +50,10 @@ def main():
         # Generate evidence-grounded answer using Qwen
     print("\nGenerating answer with TrustRAG Qwen...")
 
-    generator = QwenGenerator()
+    generator = QwenGenerator(
+    embedding_model=vector_store.model,
+    citation_threshold=0.55
+    )  
 
     result = generator.generate(
         question=query,
