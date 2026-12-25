@@ -16,6 +16,7 @@ models/base_qwen/.cache/
 
 # External llama.cpp repository
 tools/llama.cpp/
+tools/llama-prebuilt/
 
 # Training outputs
 runs/
