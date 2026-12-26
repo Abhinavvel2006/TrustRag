@@ -40,7 +40,7 @@ CHUNK_SIZE = 500
 CHUNK_OVERLAP = 100
 DENSE_TOP_K = 5
 BM25_TOP_K = 5
-FINAL_TOP_K = 3
+FINAL_TOP_K = 5
 
 # --------------------------------
 # Create directories if missing

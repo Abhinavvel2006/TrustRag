@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from torch import chunk
+
 from backend.config import (
     DENSE_TOP_K,
     BM25_TOP_K,
@@ -197,11 +199,32 @@ class RAGPipeline:
         # Step 2: Cross-Encoder reranking.
         reranker = self._load_reranker()
 
+        # Temporary diagnostic: inspect hybrid candidates
+        print("\n========== HYBRID CANDIDATES ==========")
+
+        for i, chunk in enumerate(hybrid_results, start=1):
+            print(f"\n--- Candidate {i} ---")
+            print("Page:", chunk.get("page"))
+            print("Chunk ID:", chunk.get("chunk_id"))
+            print("Text:", chunk.get("text", "")[:700])
+
+        print("========== END HYBRID CANDIDATES ==========\n")
+
         reranked_results = reranker.rerank(
             query=question,
             retrieved_chunks=hybrid_results,
             top_k=final_top_k
         )
+
+        print("\n========== RERANKED RESULTS ==========")
+
+        for i, chunk in enumerate(reranked_results, start=1):
+            print(f"\n--- Selected {i} ---")
+            print("Page:", chunk.get("page"))
+            print("Chunk ID:", chunk.get("chunk_id"))
+            print("Text:", chunk.get("text", "")[:700])
+
+        print("========== END RERANKED RESULTS ==========\n")
 
         return reranked_results
 
@@ -238,6 +261,16 @@ class RAGPipeline:
             f"\nRelevant passages selected: "
             f"{len(retrieved_chunks)}"
         )
+
+        # temporary diagnostic print statements
+        print("\n========== RAG DEBUG ==========")
+        print("Question:", question)
+        print("Retrieved chunks:", len(retrieved_chunks))
+
+        for i, chunk in enumerate(retrieved_chunks, start=1):
+            print(f"\n--- Evidence {i} ---")
+            print("Page:", chunk.get("page"))
+            print("Text:", chunk.get("text", "")[:1000])
 
         # Step 2: Qwen generation and citation verification.
         result = self.generator.generate(
