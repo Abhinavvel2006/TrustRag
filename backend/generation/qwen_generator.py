@@ -12,7 +12,6 @@ from backend.config import (
 )
 
 
-
 SYSTEM_PROMPT = """
 You are TrustRAG, an evidence-grounded research paper assistant.
 
@@ -151,25 +150,58 @@ Evidence:
 
         evidence_context = "\n".join(evidence_sections)
 
+        
         user_prompt = f"""
-Research Question:
-{question}
+            Research Question: {question}
+            Supporting Evidence: {evidence_context}
 
-Supporting Evidence:
-{evidence_context}
+INSTRUCTIONS:
 
-RESPONSE REQUIREMENTS:
+Answer the research question comprehensively using ONLY the
+supporting evidence above.
 
-1. Answer using only the supplied evidence.
-2. Include all relevant information needed to answer the question.
-3. Every factual statement must be supported by the evidence.
-4. Use only the evidence IDs listed above.
-5. Do not invent evidence IDs or unsupported claims.
-6. If the evidence is insufficient, respond exactly:
-   The available evidence is insufficient.
+For questions involving multiple technologies, methods or components:
+
+1. Identify each relevant technology or method separately.
+2. Explain its purpose according to the evidence.
+3. Explain its contribution to TrustRAG.
+4. Explain its relationship with other components when supported.
+5. Include important technical details and workflow steps.
+6. Do not omit relevant information simply to make the answer shorter.
+
+ANSWER FORMAT:
+
+Use the following structure when appropriate:
+
+## Introduction
+Briefly introduce the overall approach.
+
+## Technologies and Methods
+Explain each relevant technology or method using numbered points.
+For each point, include:
+- Purpose
+- Contribution
+- Relationship with other components (if supported)
+
+## Overall Workflow
+Explain how the supported components work together.
+
+## Conclusion
+Summarize how the methods contribute to the research question.
+
+EVIDENCE RULES:
+
+- Every factual claim must be supported by the supplied evidence.
+- Use only the supplied evidence IDs.
+- Place citations next to the claims they support.
+- Never invent technical details or performance claims.
+- If a requested detail is not supported, explicitly state that.
+- If the evidence cannot answer the main question, respond exactly:
+  The available evidence is insufficient.
 
 Return only the answer.
 """
+
 
         payload = {
             "messages": [

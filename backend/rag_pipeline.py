@@ -1,7 +1,5 @@
 from pathlib import Path
 
-from torch import chunk
-
 from backend.config import (
     DENSE_TOP_K,
     BM25_TOP_K,
@@ -157,6 +155,7 @@ class RAGPipeline:
 
         return self.reranker
 
+
     def retrieve(
         self,
         question: str,
@@ -165,7 +164,10 @@ class RAGPipeline:
         final_top_k=FINAL_TOP_K
     ) -> list[dict]:
         """
-        Retrieve and rerank relevant evidence passages.
+        Retrieve evidence using hybrid search and cross-encoder reranking.
+
+        Preserve one additional hybrid candidate when the reranker
+        excludes it, improving evidence coverage.
         """
 
         if not self.is_indexed:
@@ -176,16 +178,15 @@ class RAGPipeline:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Research question cannot be empty.")
 
-        if (
-            not all(
-                isinstance(value, int) and not isinstance(value, bool)
-                and value > 0
-                for value in (dense_top_k, bm25_top_k, final_top_k)
-            )
+        if not all(
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and value > 0
+            for value in (dense_top_k, bm25_top_k, final_top_k)
         ):
             raise ValueError("Retrieval limits must be positive integers.")
 
-        # Step 1: Independent dense and BM25 retrieval.
+        # Step 1: Hybrid retrieval.
         hybrid_results = self.hybrid_search.search(
             query=question,
             top_k=dense_top_k + bm25_top_k,
@@ -196,19 +197,17 @@ class RAGPipeline:
         if not hybrid_results:
             return []
 
-        # Step 2: Cross-Encoder reranking.
-        reranker = self._load_reranker()
-
-        # Temporary diagnostic: inspect hybrid candidates
         print("\n========== HYBRID CANDIDATES ==========")
 
-        for i, chunk in enumerate(hybrid_results, start=1):
-            print(f"\n--- Candidate {i} ---")
-            print("Page:", chunk.get("page"))
-            print("Chunk ID:", chunk.get("chunk_id"))
-            print("Text:", chunk.get("text", "")[:700])
+        for i, item in enumerate(hybrid_results, start=1):
+            print(
+                f"Candidate {i}: "
+                f"Page={item.get('page')}, "
+                f"Chunk={item.get('chunk_id')}"
+            )
 
-        print("========== END HYBRID CANDIDATES ==========\n")
+        # Step 2: Cross-encoder reranking.
+        reranker = self._load_reranker()
 
         reranked_results = reranker.rerank(
             query=question,
@@ -216,17 +215,76 @@ class RAGPipeline:
             top_k=final_top_k
         )
 
-        print("\n========== RERANKED RESULTS ==========")
+        if not reranked_results:
+            return []
 
-        for i, chunk in enumerate(reranked_results, start=1):
-            print(f"\n--- Selected {i} ---")
-            print("Page:", chunk.get("page"))
-            print("Chunk ID:", chunk.get("chunk_id"))
-            print("Text:", chunk.get("text", "")[:700])
+        # Step 3: Identify passages consistently.
+        def chunk_identity(item):
+            source = item.get("source")
+            page = item.get("page")
+            chunk_id = item.get("chunk_id")
 
-        print("========== END RERANKED RESULTS ==========\n")
+            if (
+                source is not None
+                and page is not None
+                and chunk_id is not None
+            ):
+                return ("metadata", source, page, chunk_id)
 
-        return reranked_results
+            return ("text", item.get("text", ""))
+
+        # Step 4: Keep the strongest reranked passages.
+        # Reserve one slot for an independently retrieved candidate.
+        if final_top_k > 1:
+            selected_results = [
+                dict(item)
+                for item in reranked_results[:final_top_k - 1]
+            ]
+        else:
+            selected_results = [
+                dict(item)
+                for item in reranked_results[:final_top_k]
+            ]
+
+        selected_ids = {
+            chunk_identity(item)
+            for item in selected_results
+        }
+
+        # Step 5: Preserve the highest-ranked hybrid candidate
+        # that was excluded by the cross-encoder.
+        if len(selected_results) < final_top_k:
+            for candidate in hybrid_results:
+                candidate_id = chunk_identity(candidate)
+
+                if candidate_id not in selected_ids:
+                    fallback_candidate = dict(candidate)
+                    fallback_candidate["selection_reason"] = (
+                        "hybrid_retrieval_coverage"
+                    )
+
+                    selected_results.append(fallback_candidate)
+                    break
+
+        # Mark the reranked selections for diagnostics.
+        for item in selected_results:
+            if "selection_reason" not in item:
+                item["selection_reason"] = "cross_encoder_reranking"
+
+        print("\n========== FINAL EVIDENCE SELECTION ==========")
+
+        for i, item in enumerate(selected_results, start=1):
+            print(
+                f"Evidence {i}: "
+                f"Page={item.get('page')}, "
+                f"Chunk={item.get('chunk_id')}, "
+                f"Reason={item.get('selection_reason')}"
+            )
+
+        print("========== END EVIDENCE SELECTION ==========\n")
+
+        return selected_results
+
 
     def ask(self, question: str) -> dict:
         """
