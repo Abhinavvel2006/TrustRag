@@ -64,6 +64,27 @@ CITATION REQUIREMENTS:
 3. Every factual claim must be traceable to supporting evidence.
 4. Do not cite evidence that does not support the claim.
 
+IMPLEMENTATION STATUS REQUIREMENTS:
+
+1. Distinguish between:
+   - Implemented features
+   - Proposed architecture or planned features
+   - Experimental configurations
+   - Literature review topics
+
+2. Never describe a proposed method or literature review topic
+   as an implemented feature.
+
+3. Explain only the technologies and methods supported by
+   the supplied evidence.
+
+4. Do not repeat generic explanations for different technologies.
+   Each technology must have its own specific, evidence-supported
+   purpose and contribution.
+
+5. If the evidence identifies a technology but does not explain
+   its exact contribution, explicitly state that limitation.
+
 IMPORTANT:
 Accuracy is more important than answer length.
 Completeness is more important than unnecessary brevity.
@@ -152,54 +173,84 @@ Evidence:
 
         
         user_prompt = f"""
-            Research Question: {question}
-            Supporting Evidence: {evidence_context}
+Research Question:
+{question}
 
-INSTRUCTIONS:
+Supporting Evidence:
+{evidence_context}
 
-Answer the research question comprehensively using ONLY the
-supporting evidence above.
+TASK:
+Produce a structured technical answer to the research question.
 
-For questions involving multiple technologies, methods or components:
+IMPORTANT:
+The answer must explain the technologies and methods individually.
+Do not stop after writing the introduction.
 
-1. Identify each relevant technology or method separately.
-2. Explain its purpose according to the evidence.
-3. Explain its contribution to TrustRAG.
-4. Explain its relationship with other components when supported.
-5. Include important technical details and workflow steps.
-6. Do not omit relevant information simply to make the answer shorter.
+CLASSIFY THE EVIDENCE:
 
-ANSWER FORMAT:
+A. Implemented or included system features.
+B. Proposed or experimental methods.
+C. Literature review topics.
 
-Use the following structure when appropriate:
+Do not describe category B or C as implemented features.
 
-## Introduction
-Briefly introduce the overall approach.
+ANSWER STRUCTURE:
 
-## Technologies and Methods
-Explain each relevant technology or method using numbered points.
-For each point, include:
+## 1. Introduction
+Explain what TrustRAG is and its research objective.
+
+## 2. Implemented Technologies and Methods
+
+Explain each supported component separately:
+
+- PDF ingestion and text extraction
+- Page-aware chunking
+- Embedding generation and FAISS
+- BM25 keyword retrieval
+- Hybrid retrieval and Reciprocal Rank Fusion
+- Cross-encoder reranking
+- LLM-based answer generation
+- Source and page-level citations
+- Claim-level evidence matching
+
+For each component explain:
 - Purpose
-- Contribution
-- Relationship with other components (if supported)
+- How TrustRAG uses it
+- Its contribution to reliable research question answering
 
-## Overall Workflow
-Explain how the supported components work together.
+Only include components supported by the supplied evidence.
+Combine related components when the evidence does not explain them separately.
 
-## Conclusion
-Summarize how the methods contribute to the research question.
+## 3. Proposed and Research Methods
 
-EVIDENCE RULES:
+Identify proposed configurations and literature review topics separately.
 
-- Every factual claim must be supported by the supplied evidence.
-- Use only the supplied evidence IDs.
-- Place citations next to the claims they support.
-- Never invent technical details or performance claims.
-- If a requested detail is not supported, explicitly state that.
-- If the evidence cannot answer the main question, respond exactly:
-  The available evidence is insufficient.
+Mention Natural Language Inference, selective prediction,
+uncertainty estimation and evidence-based abstention only as
+research topics unless the evidence confirms implementation.
 
-Return only the answer.
+## 4. Overall Workflow
+
+Explain the supported workflow from PDF ingestion
+to retrieval, generation and citation matching.
+
+## 5. Conclusion
+
+Summarize the contribution of the implemented components.
+
+GENERATION RULES:
+
+1. Write a meaningful explanation, not just a list.
+2. Do not repeat technologies or descriptions.
+3. Use specific details from the evidence.
+4. Do not invent algorithms, results or performance improvements.
+5. Cite factual statements using the supplied evidence IDs.
+6. If a component's exact implementation is not documented,
+   explicitly mention that limitation.
+7. Complete every section before ending the answer.
+8. Do not stop after the introduction.
+
+Return only the structured answer.
 """
 
 
@@ -271,6 +322,10 @@ Return only the answer.
 
             # Handle insufficient evidence.
             if INSUFFICIENT_ANSWER.lower() in answer.lower():
+                print("\nDEBUG - MODEL RETURNED INSUFFICIENT EVIDENCE")
+                print("Answer:", repr(answer))
+                print("Evidence records:", len(evidence_records))
+
                 return self._insufficient_result()
 
             # Match generated claims against supplied evidence.
@@ -376,6 +431,15 @@ Return only the answer.
                 not item["matched_evidence"]
                 for item in claim_matches
             )
+
+            print("\nDEBUG - FINAL GENERATOR RESULT")
+            print("Verification status:", (
+                "partially_supported"
+                if has_unmatched_claims
+                else "matched"
+            ))
+            print("Used citations:", len(used_citations))
+            print("Final answer:", final_answer[:1000])
 
             return {
                 "answer": final_answer,
